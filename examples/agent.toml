@@ -1,0 +1,26 @@
+# Example configuration for field-update-agent.
+# Place at /etc/field-update-agent.toml (or pass --config PATH).
+
+manifest_url      = "https://updates.example.com/talonedge/manifest.json"
+state_dir         = "/var/lib/field-update-agent"
+poll_interval     = "5m"
+http_timeout      = "30s"
+download_timeout  = "5m"
+
+[trust]
+# The Sigstore identity that signed-blob payloads must carry.
+# For TalonEdge artifacts, this is the workflow ref:
+expected_identity = "https://github.com/AaronGrillot98/TalonEdge-Secure-Deploy/.github/workflows/deploy-aws.yml@refs/heads/main"
+expected_issuer   = "https://token.actions.githubusercontent.com"
+
+[health_check]
+# Run after each install. The agent passes UPDATE_PATH env var pointing
+# at the new symlink target.
+command            = ["/usr/local/bin/talonedge", "--health"]
+timeout            = "30s"
+expected_exit_code = 0
+
+[network]
+backoff_initial    = "10s"
+backoff_max        = "30m"
+backoff_multiplier = 2.0

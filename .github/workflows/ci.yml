@@ -1,0 +1,84 @@
+# field-update-agent CI
+# - test on linux/amd64
+# - cross-compile matrix to verify the agent builds for every target it
+#   is intended to ship to (Sentry-class arm64 + dev-machine targets)
+# - go vet + race detector
+#
+# Action SHAs pinned. Re-resolve with:
+#   gh api repos/<owner>/<action>/git/refs/tags/<tag> --jq .object.sha
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32 # v5.0.2
+        with:
+          go-version: "1.22"
+          check-latest: true
+
+      - name: go mod download
+        run: go mod download
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+
+      - name: Coverage summary
+        run: go tool cover -func=coverage.out | tail -1
+
+  build:
+    name: Cross-compile (${{ matrix.target.goos }}/${{ matrix.target.goarch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { goos: linux,  goarch: amd64 }
+          - { goos: linux,  goarch: arm64 }
+          - { goos: linux,  goarch: arm,    goarm: "7" }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32 # v5.0.2
+        with:
+          go-version: "1.22"
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.target.goos }}
+          GOARCH: ${{ matrix.target.goarch }}
+          GOARM: ${{ matrix.target.goarm }}
+          CGO_ENABLED: "0"
+        run: |
+          out=field-update-agent-${GOOS}-${GOARCH}${GOARM:+v$GOARM}
+          go build -trimpath -ldflags='-s -w' -o "$out" ./cmd/agent
+          file "$out" || true
+          ls -lh "$out"
+
+      - name: Upload binary
+        uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # v4.3.0
+        with:
+          name: field-update-agent-${{ matrix.target.goos }}-${{ matrix.target.goarch }}${{ matrix.target.goarm && format('v{0}', matrix.target.goarm) || '' }}
+          path: field-update-agent-*
+          retention-days: 7

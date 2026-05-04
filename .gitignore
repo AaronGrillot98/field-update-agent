@@ -1,0 +1,19 @@
+# Binaries
+field-update-agent
+field-update-agent.exe
+dist/
+
+# Test artifacts
+*.out
+coverage.out
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local state (the agent's own state dir)
+state.json
+*.bundle.json
+testdata/local/

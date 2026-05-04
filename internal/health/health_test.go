@@ -54,8 +54,11 @@ func TestRunReportsTimeout(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("sleep not portable; covered on linux")
 	}
+	// Invoke sleep directly. `sh -c "sleep 5"` would make sleep a grandchild
+	// that inherits stdout pipes; SIGKILL on sh leaves Wait() blocked until
+	// the grandchild exits naturally — known Go exec gotcha.
 	r := Runner{
-		Command:          []string{"sh", "-c", "sleep 5"},
+		Command:          []string{"sleep", "5"},
 		Timeout:          200 * time.Millisecond,
 		ExpectedExitCode: 0,
 	}
